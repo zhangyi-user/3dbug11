@@ -140,7 +140,7 @@
         <p>• 鼠标拖拽旋转视角</p>
         <p>• 滚轮缩放</p>
         <p>• 悬浮查看生物信息</p>
-        <p style="margin-top: 8px; color: #ff9f43;">💡 Shift+划过可传染荧光</p>
+        <p style="margin-top: 8px; color: #ff9f43;">💡 Shift+悬浮可显示荧光效果</p>
     </div>
 
     <div class="info-tooltip" id="tooltip">
@@ -190,8 +190,6 @@
         let tooltip;
         let clock;
         let isShiftPressed = false;
-        let infectedCount = 0;
-        let tooltipElements = [];
 
         function init() {
             clock = new THREE.Clock();
@@ -401,8 +399,7 @@
                     ),
                     speciesName: CONFIG.speciesNames[Math.floor(Math.random() * CONFIG.speciesNames.length)],
                     activity: Math.floor(Math.random() * 100),
-                    isHovered: false,
-                    isInfected: false
+                    isHovered: false
                 };
 
                 mesh.userData = { index: i, data: jellyfishData };
@@ -418,13 +415,9 @@
                 data.yOffset += data.ySpeed * deltaTime;
                 let newY = data.baseY + Math.sin(data.yOffset) * data.yAmplitude;
                 
-                if (newY > CONFIG.upperThreshold) {
-                    data.baseY = newY;
-                }
-                
                 data.mesh.position.y = newY;
 
-                const speed = data.orbitSpeed / data.orbitRadius;
+                const speed = data.orbitSpeed / Math.max(data.orbitRadius, 5);
                 data.orbitAngle += speed * deltaTime;
                 
                 const newX = Math.cos(data.orbitAngle) * data.orbitRadius;
@@ -448,7 +441,7 @@
             controls.minPolarAngle = Math.PI * 0.1;
             controls.autoRotate = true;
             controls.autoRotateSpeed = 0.3;
-            controls.zoomSpeed = -1;
+            controls.zoomSpeed = 1;
         }
 
         function setupInteraction() {
@@ -482,10 +475,8 @@
                     highlightJellyfish(jellyfishData, event.clientX, event.clientY);
 
                     if (isShiftPressed) {
-                        infectJellyfish(jellyfishData);
+                        applyGlowEffect(jellyfishData);
                     }
-                } else if (isShiftPressed && hoveredJellyfish) {
-                    infectJellyfish(jellyfishData);
                 }
 
                 if (hoveredJellyfish) {
@@ -493,10 +484,7 @@
                 }
             } else {
                 if (hoveredJellyfish) {
-                    if (isShiftPressed && hoveredJellyfish.isInfected) {
-                    } else {
-                        resetJellyfishState(hoveredJellyfish);
-                    }
+                    resetJellyfishState(hoveredJellyfish);
                     hoveredJellyfish = null;
                     hideTooltip();
                 }
@@ -519,24 +507,17 @@
             
             jellyfishData.isHovered = true;
 
-            const newTooltip = document.createElement('div');
-            newTooltip.className = 'info-tooltip';
-            newTooltip.innerHTML = `
+            tooltip.innerHTML = `
                 <div class="species">${jellyfishData.speciesName}</div>
                 <div class="detail">深度: <span class="depth">${jellyfishData.mesh.position.y.toFixed(1)}</span>m</div>
                 <div class="detail">活跃度: <span class="activity">${jellyfishData.activity}%</span></div>
             `;
-            newTooltip.style.left = (mouseX + 15) + 'px';
-            newTooltip.style.top = (mouseY + 15) + 'px';
-            document.body.appendChild(newTooltip);
-            tooltipElements.push(newTooltip);
-            
-            jellyfishData.tooltipElement = newTooltip;
+            tooltip.style.left = (mouseX + 15) + 'px';
+            tooltip.style.top = (mouseY + 15) + 'px';
+            tooltip.style.display = 'block';
         }
 
         function resetJellyfishState(jellyfishData) {
-            if (jellyfishData.isInfected) return;
-            
             const mesh = jellyfishData.mesh;
             mesh.scale.setScalar(jellyfishData.originalScale);
             mesh.material.color.copy(jellyfishData.originalColor);
@@ -545,18 +526,12 @@
             jellyfishData.isHovered = false;
         }
 
-        function infectJellyfish(jellyfishData) {
-            if (jellyfishData.isInfected) return;
-            
-            jellyfishData.isInfected = true;
-            
+        function applyGlowEffect(jellyfishData) {
             const mesh = jellyfishData.mesh;
-            const infectedColor = new THREE.Color(0x00ffaa);
-            mesh.material.color.copy(infectedColor);
-            mesh.material.emissive.copy(infectedColor);
+            const glowColor = new THREE.Color(0x00ffaa);
+            mesh.material.color.copy(glowColor);
+            mesh.material.emissive.copy(glowColor);
             mesh.material.emissiveIntensity = 1.0;
-            
-            infectedCount++;
         }
 
         function hideTooltip() {
